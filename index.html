@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quiz Show</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap');
+
+body {
+  margin:0;
+  font-family:'Orbitron', sans-serif;
+  background: linear-gradient(135deg,#0d0c1d,#1a1a2e);
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+  overflow:hidden;
+}
+
+h1 {
+  font-size:3rem;
+  margin:20px;
+  color:#ffcc00;
+  text-shadow:0 0 15px #ffcc00;
+}
+
+#status {
+  font-size:2rem;
+  margin:15px;
+  color:#ff6f61;
+  text-shadow:0 0 10px #ff6f61;
+}
+
+#topic {
+  font-size:2rem;
+  margin:10px;
+  color:#00ffff;
+  text-shadow:0 0 10px #00ffff;
+}
+
+#question {
+  font-size:4rem;  /* Bigger font */
+  margin:20px;
+  text-align:center;
+  max-width:90%;
+}
+
+#answer {
+  font-size:2.5rem;
+  margin-top:20px;
+  color:#00ff90;
+  text-shadow:0 0 15px #00ff90;
+}
+
+#timerContainer {
+  position:relative;
+  width:150px;
+  height:150px;
+  margin-top:30px;
+}
+
+#timerCircle {
+  stroke-dasharray: 440;
+  stroke-dashoffset: 440;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 1s linear;
+}
+
+#timerText {
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-size:3rem;
+  color:#ffcc00;
+  text-shadow:0 0 15px #ffcc00;
+}
+</style>
+</head>
+<body>
+
+<h1>QUIZ SHOW</h1>
+<div id="status">Loading...</div>
+<div id="topic"></div>
+<div id="question"></div>
+<div id="answer"></div>
+
+<div id="timerContainer">
+  <svg width="150" height="150">
+    <circle cx="75" cy="75" r="70" stroke="#555" stroke-width="10" fill="none"/>
+    <circle id="timerCircle" cx="75" cy="75" r="70" stroke="#ffcc00" stroke-width="10" fill="none"/>
+  </svg>
+  <div id="timerText">0</div>
+</div>
+
+<script>
+let data = {};
+let currentQuestion = null;
+let phaseTimer = null;
+const loadingTime = 5; // shortened loading for demo
+const answerTime = 30;
+const waitTime = 3;
+let recentQuestions = [];
+
+// Load JSON
+fetch("questions.json")
+  .then(res => { if(!res.ok) throw new Error("questions.json not found"); return res.json(); })
+  .then(json => { data=json; startLoadingPhase(); })
+  .catch(err => { document.getElementById("status").textContent="ERROR: questions.json not loaded"; console.error(err); });
+
+// Loading phase
+function startLoadingPhase(){
+  clearAll();
+  let time = loadingTime;
+  document.getElementById("status").textContent = "Loading... "+time;
+  phaseTimer = setInterval(()=>{
+    time--;
+    document.getElementById("status").textContent = "Loading... "+time;
+    if(time<=0){
+      clearInterval(phaseTimer);
+      startQuestionPhase();
+    }
+  },1000);
+}
+
+// Pick random question
+function getRandomQuestion(){
+  const topics = Object.keys(data);
+  let q;
+  do {
+    const t = topics[Math.floor(Math.random()*topics.length)];
+    const arr = data[t];
+    q = {...arr[Math.floor(Math.random()*arr.length)], topic:t};
+  } while(recentQuestions.includes(q.id));
+  
+  recentQuestions.push(q.id);
+  if(recentQuestions.length>10) recentQuestions.shift();
+  return q;
+}
+
+// Question phase
+function startQuestionPhase(){
+  clearAll();
+  currentQuestion = getRandomQuestion();
+  document.getElementById("topic").textContent = currentQuestion.topic.toUpperCase();
+  document.getElementById("question").textContent = currentQuestion.question;
+  
+  let time = answerTime;
+  const circle = document.getElementById("timerCircle");
+  const text = document.getElementById("timerText");
+
+  function updateTimer(){
+    const offset = 440 * (1 - time/answerTime);
+    circle.style.strokeDashoffset = offset;
+    text.textContent = time;
+  }
+  updateTimer();
+  phaseTimer = setInterval(()=>{
+    time--;
+    updateTimer();
+    if(time<=0){
+      clearInterval(phaseTimer);
+      showAnswerPhase();
+    }
+  },1000);
+}
+
+// Show correct answer
+function showAnswerPhase(){
+  document.getElementById("status").textContent="Correct answer:";
+  document.getElementById("answer").textContent = currentQuestion.options[currentQuestion.correctIndex];
+  setTimeout(startLoadingPhase, 4000);
+}
+
+// Clear all
+function clearAll(){
+  clearInterval(phaseTimer);
+  document.getElementById("status").textContent="";
+  document.getElementById("topic").textContent="";
+  document.getElementById("question").textContent="";
+  document.getElementById("answer").textContent="";
+  document.getElementById("timerText").textContent="";
+  document.getElementById("timerCircle").style.strokeDashoffset = 440;
+}
+</script>
+
+</body>
+</html>
